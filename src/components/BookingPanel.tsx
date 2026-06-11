@@ -1,8 +1,19 @@
 import { useGameStore } from "../store/gameStore";
 import { SERVICE_DATA, TIME_SLOTS, Booking } from "../utils/petData";
-import { Calendar, Clock, X, Plus, Crown, Pill, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  Calendar,
+  Clock,
+  X,
+  Plus,
+  Crown,
+  Pill,
+  ChevronLeft,
+  ChevronRight,
+  Sun,
+} from "lucide-react";
 import { useState } from "react";
 import PetCard from "./PetCard";
+import { generateRandomBooking } from "../utils/gameLogic";
 
 export default function BookingPanel() {
   const showBookingPanel = useGameStore((s) => s.showBookingPanel);
@@ -18,6 +29,8 @@ export default function BookingPanel() {
   const advanceTimeSlot = useGameStore((s) => s.advanceTimeSlot);
   const queue = useGameStore((s) => s.queue);
   const maxQueueSize = useGameStore((s) => s.maxQueueSize);
+  const addBooking = useGameStore((s) => s.addBooking);
+  const startNewDay = useGameStore((s) => s.startNewDay);
 
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
 
@@ -33,14 +46,17 @@ export default function BookingPanel() {
 
   const todayStats = {
     total: bookings.filter((b) => b.day === "today").length,
-    checkedIn: bookings.filter((b) => b.day === "today" && b.isCheckedIn).length,
+    checkedIn: bookings.filter((b) => b.day === "today" && b.isCheckedIn)
+      .length,
     pending: bookings.filter((b) => b.day === "today" && !b.isCheckedIn).length,
   };
 
   const tomorrowStats = {
     total: bookings.filter((b) => b.day === "tomorrow").length,
-    checkedIn: bookings.filter((b) => b.day === "tomorrow" && b.isCheckedIn).length,
-    pending: bookings.filter((b) => b.day === "tomorrow" && !b.isCheckedIn).length,
+    checkedIn: bookings.filter((b) => b.day === "tomorrow" && b.isCheckedIn)
+      .length,
+    pending: bookings.filter((b) => b.day === "tomorrow" && !b.isCheckedIn)
+      .length,
   };
 
   if (!showBookingPanel) {
@@ -136,8 +152,10 @@ export default function BookingPanel() {
             {TIME_SLOTS.map((slot) => {
               const slotBookings = getBookingsForSlot(slot.id);
               const available = isSlotAvailable(slot.id);
-              const isPast = bookingDay === "today" && slot.id < currentTimeSlot;
-              const isCurrent = bookingDay === "today" && slot.id === currentTimeSlot;
+              const isPast =
+                bookingDay === "today" && slot.id < currentTimeSlot;
+              const isCurrent =
+                bookingDay === "today" && slot.id === currentTimeSlot;
 
               return (
                 <div
@@ -146,14 +164,16 @@ export default function BookingPanel() {
                     isPast
                       ? "bg-gray-100 border-gray-200 opacity-60"
                       : isCurrent
-                      ? "bg-amber-50 border-amber-400 shadow-md"
-                      : "bg-white border-purple-200 hover:border-purple-400"
+                        ? "bg-amber-50 border-amber-400 shadow-md"
+                        : "bg-white border-purple-200 hover:border-purple-400"
                   }`}
                 >
                   <div className="flex items-center justify-between px-4 py-2 bg-gradient-to-r from-purple-100 to-pink-100">
                     <div className="flex items-center gap-2">
                       <Clock className="w-4 h-4 text-purple-600" />
-                      <span className="font-bold text-purple-800">{slot.label}</span>
+                      <span className="font-bold text-purple-800">
+                        {slot.label}
+                      </span>
                       {isCurrent && (
                         <span className="px-2 py-0.5 bg-amber-400 text-white text-xs rounded-full font-bold animate-pulse">
                           进行中
@@ -172,7 +192,9 @@ export default function BookingPanel() {
                       {available && !isPast && (
                         <button
                           onClick={() => {
-                            setSelectedSlot(slot.id === selectedSlot ? null : slot.id);
+                            setSelectedSlot(
+                              slot.id === selectedSlot ? null : slot.id,
+                            );
                           }}
                           className="p-1 bg-purple-400 hover:bg-purple-500 text-white rounded-lg transition-colors"
                           title="添加预约"
@@ -243,22 +265,32 @@ export default function BookingPanel() {
                     </div>
                   ) : (
                     <div className="px-4 py-3 text-center text-gray-400 text-sm">
-                      {isPast ? "无预约记录" : available ? "空时段 · 可预约" : "已满"}
+                      {isPast
+                        ? "无预约记录"
+                        : available
+                          ? "空时段 · 可预约"
+                          : "已满"}
                     </div>
                   )}
 
                   {selectedSlot === slot.id && available && !isPast && (
                     <div className="p-3 bg-purple-50 border-t border-purple-200">
-                      <div className="text-xs text-purple-600 font-medium mb-2">快速添加预约</div>
+                      <div className="text-xs text-purple-600 font-medium mb-2">
+                        添加预约到此时段
+                      </div>
                       <div className="flex flex-wrap gap-2">
                         <button
                           onClick={() => {
-                            generateRandomBookings(bookingDay, 1);
+                            const newBooking = generateRandomBooking(
+                              bookingDay,
+                              slot.id,
+                            );
+                            addBooking(newBooking);
                             setSelectedSlot(null);
                           }}
                           className="flex-1 py-2 bg-purple-400 hover:bg-purple-500 text-white rounded-lg text-sm font-bold transition-colors"
                         >
-                          🎲 随机分配
+                          🎲 随机宠物 · 固定 {slot.label}
                         </button>
                       </div>
                     </div>
@@ -281,6 +313,15 @@ export default function BookingPanel() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => {
+                startNewDay();
+              }}
+              className="flex items-center gap-1 px-4 py-2 bg-gradient-to-r from-orange-400 to-amber-400 hover:from-orange-500 hover:to-amber-500 text-white rounded-lg font-bold transition-all hover:scale-105 shadow-sm"
+            >
+              <Sun className="w-4 h-4" />
+              开始新一天
+            </button>
             <button
               onClick={() => generateRandomBookings(bookingDay, 3)}
               className="px-4 py-2 bg-gradient-to-r from-purple-400 to-pink-400 hover:from-purple-500 hover:to-pink-500 text-white rounded-lg font-bold transition-all hover:scale-105 shadow-sm"

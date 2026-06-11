@@ -81,6 +81,7 @@ interface GameStore {
   checkInBooking: (bookingId: string) => void;
   generateRandomBookings: (day: "today" | "tomorrow", count: number) => void;
   advanceTimeSlot: () => void;
+  startNewDay: () => void;
 }
 
 const createInitialStations = (): StationState[] => [
@@ -566,6 +567,60 @@ export const useGameStore = create<GameStore>((set, get) => ({
       bookings: bookings.map((b) =>
         checkedInIds.includes(b.id) ? { ...b, isCheckedIn: true } : b,
       ),
+    });
+  },
+
+  startNewDay: () => {
+    const { bookings, queue, maxQueueSize, stations } = get();
+
+    const tomorrowBookings = bookings.filter(
+      (b) => b.day === "tomorrow" && !b.isCheckedIn,
+    );
+    const otherBookings = bookings.filter(
+      (b) => !(b.day === "tomorrow" && !b.isCheckedIn),
+    );
+
+    const movedBookings = tomorrowBookings.map((b) => ({
+      ...b,
+      day: "today" as const,
+    }));
+
+    const slotToBookings: Record<number, Booking[]> = {};
+    for (const booking of movedBookings) {
+      if (!slotToBookings[booking.timeSlot]) {
+        slotToBookings[booking.timeSlot] = [];
+      }
+      slotToBookings[booking.timeSlot].push(booking);
+    }
+
+    const newQueue = [...queue];
+    const checkedInIds: string[] = [];
+    const firstSlot = 0;
+    const firstSlotBookings = slotToBookings[firstSlot] || [];
+
+    for (const booking of firstSlotBookings) {
+      if (newQueue.length >= maxQueueSize) break;
+      const petWithBonus = {
+        ...booking.pet,
+        patienceMax: booking.pet.patienceMax * 1.3,
+        patienceCurrent: booking.pet.patienceMax * 1.3,
+      };
+      newQueue.push(petWithBonus);
+      checkedInIds.push(booking.id);
+    }
+
+    const finalBookings = [
+      ...otherBookings,
+      ...movedBookings.map((b) =>
+        checkedInIds.includes(b.id) ? { ...b, isCheckedIn: true } : b,
+      ),
+    ];
+
+    set({
+      bookings: finalBookings,
+      queue: newQueue,
+      currentTimeSlot: 0,
+      bookingDay: "today",
     });
   },
 }));
